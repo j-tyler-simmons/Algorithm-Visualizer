@@ -103,6 +103,11 @@
     border-color: #22c55e;
 }
 
+.list-reversed {
+    background-color: #dbeafe;
+    border-style: dashed;
+}
+
 .left-null {
     margin-right: 10px;
 }

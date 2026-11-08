@@ -165,6 +165,7 @@ const operationStatus = document.getElementById("operation-status");
 
 // Event Listeners
 runOperationButton.addEventListener("click", runOperation);
+operationSelect.addEventListener("change", updateOperationInput);
 
 // Animation variables
 const insertDelay = 500;
@@ -185,7 +186,12 @@ let currentInsertInOrderStep = 0;
 let insertInOrderTimeout = null;
 const insertInOrderDelay = 500;
 
-function createDoubleArrow() {
+let reverseSteps = [];
+let currentReverseStep = 0;
+let reverseTimeout = null;
+const reverseDelay = 500;
+
+function createDoubleArrow(reversed = false) {
     const arrow = document.createElementNS(
         "http://www.w3.org/2000/svg",
         "svg"
@@ -194,7 +200,19 @@ function createDoubleArrow() {
     arrow.setAttribute("viewBox", "0 0 60 30");
     arrow.classList.add("list-arrow");
 
-    arrow.innerHTML = `
+    arrow.innerHTML = reversed
+    ? `
+        <line x1="60" y1="8" x2="0" y2="8"
+              stroke="currentColor" stroke-width="2"/>
+        <path d="M 8 2 L 0 8 L 8 14"
+              fill="none" stroke="currentColor" stroke-width="2"/>
+
+        <line x1="0" y1="22" x2="60" y2="22"
+              stroke="currentColor" stroke-width="2"/>
+        <path d="M 52 16 L 60 22 L 52 28"
+              fill="none" stroke="currentColor" stroke-width="2"/>
+    `
+    : `
         <line x1="0" y1="8" x2="60" y2="8"
               stroke="currentColor" stroke-width="2"/>
         <path d="M 52 2 L 60 8 L 52 14"
@@ -236,7 +254,11 @@ function createSingleArrow(pointLeft = false) {
     return arrow;
 }
 
-function drawList(highlightedNode = null, highlightType = "compare") {
+function drawList(
+    highlightedNode = null,
+    highlightType = "compare",
+    reversedNodesCount = 0
+) {
     listContainer.innerHTML = "";
 
     if (list.head !== null) {
@@ -257,6 +279,11 @@ function drawList(highlightedNode = null, highlightType = "compare") {
         const nodeElement = document.createElement("div");
         nodeElement.classList.add("list-node");
         nodeElement.textContent = current.value;
+
+        if (reversedNodesCount > 0 &&
+            reverseSteps.indexOf(current) < reversedNodesCount) {
+            nodeElement.classList.add("list-reversed");
+        }
 
         if (current === highlightedNode) {
             if (highlightType === "insert") {
@@ -299,7 +326,20 @@ function drawList(highlightedNode = null, highlightType = "compare") {
         listContainer.appendChild(nodeWrapper);
 
         if (current.next !== null) {
-            listContainer.appendChild(createDoubleArrow());
+            const nextNode = current.next;
+
+            const currentIndex = reverseSteps.indexOf(current);
+            const nextIndex = reverseSteps.indexOf(nextNode);
+
+            const reversing = reversedNodesCount > 0;
+
+            const bothReversed = reversing &&
+                currentIndex >= 0 &&
+                nextIndex >= 0 &&
+                currentIndex < reversedNodesCount &&
+                nextIndex < reversedNodesCount;
+            
+            listContainer.appendChild(createDoubleArrow(bothReversed));
         }
 
         current = current.next;
@@ -387,6 +427,21 @@ function runOperation() {
         prepareInsertInOrder(value);
         playInsertInOrderStep();
     }
+    else if (operation === "reverse") {
+        runOperationButton.disabled = true;
+
+        prepareReverse();
+        playReverseStep();
+    }
+}
+
+function updateOperationInput() {
+    const operation = operationSelect.value;
+
+    operationInput.style.display =
+        operation === "reverse" || operation === "clear"
+            ? "none"
+            : "";
 }
 
 function prepareSearch(value) {
@@ -587,10 +642,48 @@ function playInsertInOrderStep() {
     );
 }
 
+function prepareReverse() {
+    reverseSteps = [];
+    currentReverseStep = 0;
+
+    let current = list.head;
+
+    while (current !== null) {
+        reverseSteps.push(current);
+        current = current.next;
+    }
+}
+
+function playReverseStep() {
+    if (currentReverseStep >= reverseSteps.length) {
+        list.reverse();
+        drawList();
+
+        operationStatus.textContent = "List reversed.";
+        
+        reverseTimeout = null;
+        runOperationButton.disabled = false;
+
+        return;
+    }
+
+    const node = reverseSteps[currentReverseStep];
+
+    currentReverseStep++;
+
+    drawList(node, "compare", currentReverseStep);
+
+    operationStatus.textContent =
+        `Swapping next and prev pointers for node ${node.value}.`;
+    
+    reverseTimeout = setTimeout(playReverseStep, reverseDelay);
+}
+
 const list = new DoublyLinkedList();
 
 list.insert(10);
 list.insert(20);
 list.insert(30);
 
+updateOperationInput();
 drawList();

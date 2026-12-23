@@ -191,6 +191,11 @@ let currentReverseStep = 0;
 let reverseTimeout = null;
 const reverseDelay = 500;
 
+let clearSteps = [];
+let currentClearStep = 0;
+let clearTimeout = null;
+const clearDelay = 500;
+
 function createDoubleArrow(reversed = false) {
     const arrow = document.createElementNS(
         "http://www.w3.org/2000/svg",
@@ -257,11 +262,12 @@ function createSingleArrow(pointLeft = false) {
 function drawList(
     highlightedNode = null,
     highlightType = "compare",
-    reversedNodesCount = 0
+    reversedNodesCount = 0,
+    visibleCount = Infinity
 ) {
     listContainer.innerHTML = "";
 
-    if (list.head !== null) {
+    if (list.head !== null && visibleCount > 0) {
         const leftNull = document.createElement("div");
         leftNull.classList.add("null-label", "left-null");
         leftNull.textContent = "NULL";
@@ -271,8 +277,9 @@ function drawList(
     }
 
     let current = list.head;
+    let count = 0;
 
-    while (current !== null) {
+    while (current !== null && count < visibleCount) {
         const nodeWrapper = document.createElement("div");
         nodeWrapper.classList.add("node-wrapper");
 
@@ -300,24 +307,28 @@ function drawList(
             }
         }
 
+        const isHead = current === list.head;
+        const isTail = current === list.tail ||
+            count + 1 === visibleCount;
+
         const label = document.createElement("div");
         label.classList.add("node-label");
 
-        if (current === list.head && current === list.tail) {
+        if (isHead && isTail) {
             label.textContent = "HEAD / TAIL";
         }
-        else if (current === list.head) {
+        else if (isHead) {
             label.textContent = "HEAD";
         }
-        else if (current === list.tail) {
+        else if (isTail) {
             label.textContent = "TAIL";
         }
 
-        if (current === list.head) {
+        if (isHead) {
             nodeElement.classList.add("list-head");
         }
 
-        if (current === list.tail) {
+        if (isTail) {
             nodeElement.classList.add("list-tail");
         }
 
@@ -325,7 +336,9 @@ function drawList(
         nodeWrapper.appendChild(nodeElement);
         listContainer.appendChild(nodeWrapper);
 
-        if (current.next !== null) {
+        if (current.next !== null &&
+            count + 1 < visibleCount
+        ) {
             const nextNode = current.next;
 
             const currentIndex = reverseSteps.indexOf(current);
@@ -343,9 +356,10 @@ function drawList(
         }
 
         current = current.next;
+        count++;
     }
 
-    if (list.tail !== null) {
+    if (list.tail !== null && visibleCount > 0) {
         const rightNull = document.createElement("div");
         rightNull.classList.add("null-label");
         rightNull.textContent = "NULL";
@@ -432,6 +446,12 @@ function runOperation() {
 
         prepareReverse();
         playReverseStep();
+    }
+    else if (operation === "clear") {
+        runOperationButton.disabled = true;
+
+        prepareClear();
+        playClearStep();
     }
 }
 
@@ -677,6 +697,43 @@ function playReverseStep() {
         `Swapping next and prev pointers for node ${node.value}.`;
     
     reverseTimeout = setTimeout(playReverseStep, reverseDelay);
+}
+
+function prepareClear() {
+    clearSteps = [];
+    currentClearStep = 0;
+
+    let current = list.head;
+
+    while (current !== null) {
+        clearSteps.push(current);
+        current = current.next;
+    }
+}
+
+function playClearStep() {
+    if (currentClearStep >= clearSteps.length) {
+        list.clear();
+        drawList();
+
+        operationStatus.textContent = "List cleared.";
+
+        clearTimeout = null;
+        runOperationButton.disabled = false;
+
+        return;
+    }
+
+    const visibleCount = clearSteps.length - currentClearStep - 1;
+
+    drawList(null, "compare", 0, visibleCount);
+
+    operationStatus.textContent =
+        `Removing node containing ${clearSteps[visibleCount].value}.`;
+
+    currentClearStep++;
+
+    clearTimeout = setTimeout(playClearStep, clearDelay);
 }
 
 const list = new DoublyLinkedList();
